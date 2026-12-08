@@ -5,6 +5,7 @@ import tiktoken
 import torch
 import torch.nn.functional as F
 
+from .modded_dlm import ModdedDLMConfig, ModdedDiffusionTransformer
 from .train_dlm import (
     DEFAULT_GEOMETRIC_NOISE_LEVEL_MIN,
     DEFAULT_GEOMETRIC_NOISE_LEVEL_MAX,
@@ -42,7 +43,28 @@ def load_snapshot(snapshot_path: str, device: str, checkpoint_variant: str = "au
     checkpoint = torch.load(snapshot_path, map_location="cpu")
     trainer = checkpoint.get("trainer")
     args = checkpoint["args"]
-    if trainer == "dlm":
+    if trainer == "dlm" and args.get("arch") == "modded":
+        model = ModdedDiffusionTransformer(
+            ModdedDLMConfig(
+                block_size=int(args.get("sequence_length", 1024)),
+                n_layer=int(args.get("n_layer", 12)),
+                n_head=int(args.get("n_head", 12)),
+                n_embd=int(args.get("n_embd", 768)),
+                use_qk_norm=bool(args.get("use_qk_norm", True)),
+                use_relu_sq=bool(args.get("use_relu_sq", True)),
+                use_unet_skip=bool(args.get("use_unet_skip", True)),
+                use_value_residual=bool(args.get("use_value_residual", True)),
+                use_x0_residual=bool(args.get("use_x0_residual", True)),
+                logit_softcap=float(args.get("logit_softcap", 0.0)),
+                half_rope=bool(args.get("half_rope", False)),
+                use_qk_scale=bool(args.get("use_qk_scale", False)),
+                use_attn_gate=bool(args.get("use_attn_gate", False)),
+                use_smear_gate=bool(args.get("use_smear_gate", False)),
+                use_backout=bool(args.get("use_backout", False)),
+                value_embed_rank=int(args.get("value_embed_rank", 0)),
+            )
+        )
+    elif trainer == "dlm":
         model = DiffusionTransformer(
             get_dlm_model_config(
                 args["model"],
